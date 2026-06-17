@@ -29,6 +29,7 @@ let el = {};
 function initElements() {
     el.refreshBtn = document.getElementById('refresh-btn');
     el.refreshIcon = el.refreshBtn.querySelector('.icon-refresh');
+    el.exportCsvBtn = document.getElementById('export-csv-btn');
     el.lastUpdated = document.getElementById('last-updated');
     el.statusText = document.getElementById('status-text');
     el.statusDot = document.querySelector('.status-dot');
@@ -79,6 +80,9 @@ function initElements() {
 function initEventListeners() {
     // Refresh button
     el.refreshBtn.addEventListener('click', () => fetchReleases(true));
+    
+    // Export CSV button
+    el.exportCsvBtn.addEventListener('click', exportToCSV);
     
     // Search input
     el.searchInput.addEventListener('input', handleSearchInput);
@@ -147,6 +151,7 @@ function showLoading(isLoading) {
     if (isLoading) {
         el.refreshIcon.classList.add('spinning');
         el.refreshBtn.disabled = true;
+        el.exportCsvBtn.disabled = true;
         el.loadingState.style.display = 'flex';
         el.feedList.style.display = 'none';
         el.errorState.style.display = 'none';
@@ -154,6 +159,7 @@ function showLoading(isLoading) {
     } else {
         el.refreshIcon.classList.remove('spinning');
         el.refreshBtn.disabled = false;
+        el.exportCsvBtn.disabled = false;
         el.loadingState.style.display = 'none';
     }
 }
@@ -313,6 +319,10 @@ function createCardElement(item) {
             ${item.description}
         </div>
         <div class="card-actions">
+            <button class="btn-card-copy" title="Copy release notes to clipboard">
+                <i data-lucide="copy"></i>
+                <span>Copy</span>
+            </button>
             <button class="btn-card-tweet" title="Load this release into the tweet composer">
                 <i data-lucide="twitter"></i>
                 <span>Prepare Tweet</span>
@@ -328,6 +338,13 @@ function createCardElement(item) {
             return;
         }
         selectRelease(item);
+    });
+    
+    // Copy button
+    const cardCopyBtn = card.querySelector('.btn-card-copy');
+    cardCopyBtn.addEventListener('click', (e) => {
+        e.stopPropagation(); // prevent card selection
+        copyReleaseToClipboard(item, cardCopyBtn);
     });
     
     // Quick Tweet button
@@ -591,4 +608,95 @@ function escapeHtml(text) {
         "'": '&#039;'
     };
     return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+}
+
+// ==========================================================================
+// NEW UTILITY FEATURES: CLIPBOARD COPY & CSV EXPORT
+// ==========================================================================
+async function copyReleaseToClipboard(item, buttonEl) {
+    const textToCopy = `BigQuery Release Note - ${item.date} [${item.type.toUpperCase()}]\n` +
+                       `--------------------------------------------------\n` +
+                       `${item.text_description}\n\n` +
+                       `Link: ${item.link || ''}`;
+                       
+    try {
+        await navigator.clipboard.writeText(textToCopy);
+        
+        const spanEl = buttonEl.querySelector('span');
+        const iconEl = buttonEl.querySelector('i');
+        const originalText = spanEl.textContent;
+        
+        spanEl.textContent = 'Copied!';
+        buttonEl.classList.add('copied');
+        if (iconEl) {
+            iconEl.setAttribute('data-lucide', 'check');
+            lucide.createIcons();
+        }
+        
+        setTimeout(() => {
+            spanEl.textContent = originalText;
+            buttonEl.classList.remove('copied');
+            if (iconEl) {
+                iconEl.setAttribute('data-lucide', 'copy');
+                lucide.createIcons();
+            }
+        }, 2000);
+    } catch (err) {
+        console.error('Failed to copy text: ', err);
+        alert('Could not copy to clipboard. Please copy manually.');
+    }
+}
+
+function exportToCSV() {
+    if (state.filteredReleases.length === 0) {
+        alert("No release notes found to export.");
+        return;
+    }
+    
+    const headers = ["ID", "Date", "Type", "Text Description", "Link"];
+    
+    const rows = state.filteredReleases.map(item => [
+        item.id,
+        item.date,
+        item.type,
+        item.text_description,
+        item.link || ""
+    ]);
+    
+    const escapeCSV = (val) => {
+        if (val === null || val === undefined) return '';
+        let str = String(val);
+        str = str.replace(/"/g, '""');
+        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+            str = `"${str}"`;
+        }
+        return str;
+    };
+    
+    const csvContent = [
+        headers.join(','),
+        ...rows.map(row => row.map(escapeCSV).join(','))
+    ].join('\r\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    
+    let filename = 'bigquery_release_notes';
+    if (state.activeFilter !== 'all') {
+        filename += `_${state.activeFilter.toLowerCase()}`;
+    }
+    if (state.searchQuery.trim()) {
+        const cleanQuery = state.searchQuery.toLowerCase().trim().replace(/[^a-z0-9]/g, '_');
+        filename += `_search_${cleanQuery}`;
+    }
+    const dateStr = new Date().toISOString().slice(0, 10);
+    filename += `_${dateStr}.csv`;
+    
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 }
