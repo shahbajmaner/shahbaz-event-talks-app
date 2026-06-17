@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Stay up to date with the latest Google Cloud BigQuery releases and share updates instantly on Twitter/X.">
+    <title>BigQuery Release Pulse - Track & Share Feed Updates</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation -->
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon">
+                    <i data-lucide="database" class="icon-db"></i>
+                    <div class="logo-pulse"></div>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery <span>Release Pulse</span></h1>
+                    <p class="subtitle">Real-time update monitor & X/Twitter composer</p>
+                </div>
+            </div>
+            
+            <div class="header-actions">
+                <div class="status-indicator">
+                    <span class="status-dot green"></span>
+                    <span id="status-text">Connected</span>
+                    <span class="status-divider">|</span>
+                    <span id="last-updated">Last checked: Just now</span>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i data-lucide="refresh-cw" class="icon-refresh"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-workspace">
+            <!-- Feed Control & List Column -->
+            <section class="feed-column">
+                <div class="filter-card">
+                    <div class="search-wrapper">
+                        <i data-lucide="search" class="search-icon"></i>
+                        <input type="text" id="search-input" placeholder="Search updates, keywords, or features..." autocomplete="off">
+                        <button id="clear-search" class="clear-btn" style="display: none;">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="filter-tags-container">
+                        <span class="filter-label">Filter Type:</span>
+                        <div class="filter-tags">
+                            <button class="tag-filter active" data-type="all">All <span class="tag-count" id="count-all">0</span></button>
+                            <button class="tag-filter" data-type="Feature">Features <span class="tag-count" id="count-feature">0</span></button>
+                            <button class="tag-filter" data-type="Issue">Issues <span class="tag-count" id="count-issue">0</span></button>
+                            <button class="tag-filter" data-type="Change">Changes <span class="tag-count" id="count-change">0</span></button>
+                            <button class="tag-filter" data-type="Deprecation">Deprecations <span class="tag-count" id="count-deprecation">0</span></button>
+                            <button class="tag-filter" data-type="Other">Other <span class="tag-count" id="count-other">0</span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Release Feed List -->
+                <div class="feed-list-container">
+                    <div id="loading-state" class="state-container">
+                        <div class="spinner"></div>
+                        <p>Fetching BigQuery release notes...</p>
+                    </div>
+
+                    <div id="error-state" class="state-container error" style="display: none;">
+                        <i data-lucide="alert-triangle" class="state-icon red"></i>
+                        <h3>Failed to Load Updates</h3>
+                        <p id="error-message">Could not fetch releases. Please try again.</p>
+                        <button id="retry-btn" class="btn btn-secondary">
+                            <i data-lucide="rotate-ccw"></i> Retry
+                        </button>
+                    </div>
+
+                    <div id="empty-state" class="state-container" style="display: none;">
+                        <i data-lucide="database-zap" class="state-icon grey"></i>
+                        <h3>No Releases Found</h3>
+                        <p>Try clearing your search query or choosing a different filter.</p>
+                        <button id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+                    </div>
+
+                    <div id="feed-list" class="feed-list" style="display: none;">
+                        <!-- Cards injected by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tweet Composer Column -->
+            <section class="composer-column">
+                <div class="composer-sticky-wrapper">
+                    <!-- Empty State for Composer -->
+                    <div id="composer-empty" class="composer-empty-state">
+                        <div class="empty-composer-illustration">
+                            <div class="illustration-ring"></div>
+                            <i data-lucide="twitter" class="empty-bird"></i>
+                        </div>
+                        <h3>Compose a Tweet</h3>
+                        <p>Select any specific update card in the feed by clicking on it to instantly load it into the tweet composer.</p>
+                        <div class="composer-tip">
+                            <i data-lucide="sparkles"></i>
+                            <span>Tip: Hover over cards to see quick actions.</span>
+                        </div>
+                    </div>
+
+                    <!-- Active Composer Form -->
+                    <div id="composer-active" class="composer-card" style="display: none;">
+                        <div class="composer-header">
+                            <div class="composer-title">
+                                <i data-lucide="twitter" class="composer-bird"></i>
+                                <h2>Tweet Composer</h2>
+                            </div>
+                            <button id="deselect-btn" class="close-composer-btn" title="Deselect update">
+                                <i data-lucide="x"></i>
+                            </button>
+                        </div>
+
+                        <!-- Selected Item Context -->
+                        <div class="composer-context">
+                            <span class="context-label">Selected Note:</span>
+                            <div class="context-preview">
+                                <span id="context-badge" class="badge">Feature</span>
+                                <span id="context-date" class="context-date">June 15, 2026</span>
+                            </div>
+                        </div>
+
+                        <div class="composer-body">
+                            <label for="tweet-textarea" class="textarea-label">Customize Tweet Content</label>
+                            <div class="textarea-wrapper">
+                                <textarea id="tweet-textarea" rows="8" placeholder="What's happening in BigQuery?"></textarea>
+                                <div class="textarea-footer">
+                                    <div class="composer-helpers">
+                                        <button id="btn-helper-shorten" class="btn-helper" title="Shorten description">
+                                            <i data-lucide="scissors"></i> Shorten
+                                        </button>
+                                        <button id="btn-helper-tags" class="btn-helper" title="Add tags #BigQuery #GoogleCloud">
+                                            <i data-lucide="hash"></i> Tags
+                                        </button>
+                                        <button id="btn-helper-link" class="btn-helper" title="Toggle links">
+                                            <i data-lucide="link"></i> Toggle Link
+                                        </button>
+                                    </div>
+                                    <div class="char-counter" id="char-counter">
+                                        <span id="char-current">0</span>/<span id="char-max">280</span>
+                                        <svg class="progress-ring" width="24" height="24">
+                                            <circle class="progress-ring__circle-bg" stroke="rgba(255,255,255,0.1)" stroke-width="2.5" fill="transparent" r="9" cx="12" cy="12" />
+                                            <circle class="progress-ring__circle" id="char-progress" stroke="var(--primary-color)" stroke-width="2.5" fill="transparent" r="9" cx="12" cy="12" />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="character-warning" id="char-warning" style="display: none;">
+                                <i data-lucide="info"></i>
+                                <span>Tweet exceeds X/Twitter's 280-character limit. It will be truncated when sending.</span>
+                            </div>
+                        </div>
+
+                        <!-- Tweet Mockup Preview -->
+                        <div class="tweet-mockup-wrapper">
+                            <span class="mockup-label">Live X/Twitter Preview</span>
+                            <div class="tweet-mockup">
+                                <div class="mockup-header">
+                                    <div class="mockup-avatar"></div>
+                                    <div class="mockup-user">
+                                        <span class="mockup-display-name">Cloud Explorer</span>
+                                        <span class="mockup-username">@cloud_pulse</span>
+                                    </div>
+                                    <i data-lucide="more-horizontal" class="mockup-more"></i>
+                                </div>
+                                <div class="mockup-content" id="mockup-text">
+                                    <!-- Dynamic text preview -->
+                                </div>
+                                <div class="mockup-link-card" id="mockup-link-card">
+                                    <div class="mockup-link-image">
+                                        <i data-lucide="database"></i>
+                                    </div>
+                                    <div class="mockup-link-details">
+                                        <span class="mockup-link-domain">cloud.google.com</span>
+                                        <span class="mockup-link-title">BigQuery Release Notes</span>
+                                        <span class="mockup-link-desc">Google Cloud Platform Feed</span>
+                                    </div>
+                                </div>
+                                <div class="mockup-footer">
+                                    <div class="mockup-action"><i data-lucide="message-circle"></i> <span>0</span></div>
+                                    <div class="mockup-action"><i data-lucide="repeat"></i> <span>0</span></div>
+                                    <div class="mockup-action"><i data-lucide="heart"></i> <span>0</span></div>
+                                    <div class="mockup-action"><i data-lucide="share"></i></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="composer-actions">
+                            <button id="tweet-intent-btn" class="btn btn-tweet">
+                                <i data-lucide="twitter"></i>
+                                <span>Tweet on X / Twitter</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

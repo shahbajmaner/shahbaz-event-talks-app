@@ -1,0 +1,47 @@
+========================================================================
+                      BIGQUERY RELEASE PULSE - OPERATIONS GUIDE
+========================================================================
+
+This guide explains how to start and stop the BigQuery Release Pulse Flask 
+server on this machine.
+
+------------------------------------------------------------------------
+Option 1: Manage the Server Through Antigravity (AI Assistant)
+------------------------------------------------------------------------
+Since the assistant can manage background tasks, you can instruct it:
+
+* To stop the server: 
+  Tell the assistant: "Please stop the Flask server."
+
+* To start the server: 
+  Tell the assistant: "Please start the Flask server."
+
+------------------------------------------------------------------------
+Option 2: Manage the Server Manually (In Your Terminal)
+------------------------------------------------------------------------
+
+1. Navigate to your project directory:
+   cd "/home/shahbaz/Documents/5 days AI Vibe Coding/agy2-projects/bq-releases-notes"
+
+2. Start the Server:
+   Run the Flask application using the Python virtual environment:
+   ./venv/bin/python3 app.py
+   
+   Once started, open http://127.0.0.1:5000 in your web browser.
+
+3. Stop the Server:
+   * If running in the foreground: 
+     Press Ctrl + C in that terminal window.
+     
+   * If running in the background (or if port 5000 is stuck/in use): 
+     Force-kill the process using:
+     kill -9 $(lsof -t -i:5000)
+
+------------------------------------------------------------------------
+Project Structure Summary
+------------------------------------------------------------------------
+* app.py          - Python Flask backend (XML parser & API endpoints)
+* templates/      - HTML views (index.html)
+* static/         - CSS and JS assets
+* venv/           - Local Python virtual environment
+========================================================================
